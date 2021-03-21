@@ -38,10 +38,39 @@
   1. Игровой сервер **game.havenandhearth.com:1870**. Работает по UDP. Не зашифрован.
   Оба протокола кодируют текст в UTF-8, восновном "[от старшего к младшему](https://ru.wikipedia.org/wiki/%D0%9F%D0%BE%D1%80%D1%8F%D0%B4%D0%BE%D0%BA_%D0%B1%D0%B0%D0%B9%D1%82%D0%BE%D0%B2)", но иногда встречаются данные, закодированные "от младшего к старшему". Общение асинхронное, ответы могут приходить в любой последовательности и повторяться.
 
-  Протокол игрового сервера имеет атрибут "версия". В данный момент, это - 1.7.
+  Протокол игрового сервера имеет атрибут "версия". В данный момент, это - [1.7](../tree/main/HHSwarm.Native/Protocols/v17).
 
   На низком уровне, сообщения протокола аутентификации, передаются в виде последовательности "заголовок" + "тело сообщения".
-  "Заголовок" содержит размер тела сообщения `UInt16`. По протоколу игрового сервера, в "заголовке" передаётся [тип сообщения](../tree/main/HHSwarm.Native/Protocols/v17/Messages/MSG.cs) `byte`.
+  "Заголовок" содержит [размер тела сообщения](../tree/main/HHSwarm.Native/Protocols/v17/AuthenticationProtocol.cs) `UInt16`. 
+  ```c#
+  private async Task SendMessageByTransportAsync(Action<BinaryWriter> SerializeMessage)
+  {
+    ...
+    MessageBinaryWriter header_writer = new MessageBinaryWriter(header_mem, Encoding.UTF8, true);
+    header_writer.Write((ushort)message_mem.Length);
+
+    await Transport.SendAsync(transport_writer =>
+    {
+      transport_writer.Write(header_mem.ToArray());
+      transport_writer.Write(message_mem.ToArray());
+    });
+    ...
+  }
+  ```
+  По протоколу игрового сервера, в "заголовке" [передаётся](../tree/main/HHSwarm.Native/Protocols/v17/SessionMessageFormatter.cs) [тип сообщения](../tree/main/HHSwarm.Native/Protocols/v17/Messages/MSG.cs) `byte`.
+  ```c#
+  public async Task DeserializeAsync(BinaryReader reader, ISessionMessagesReceiverAsync receiver)
+  {
+    MSG.TYPE type = (MSG.TYPE)reader.ReadByte();
+
+    switch (type)
+    {
+      case MSG.TYPE.MSG_SESS:
+      ...
+      case MSG.TYPE.MSG_CLOSE:
+    }
+  }
+  ```
 
   Сами же сообщения могут быть одним из трех типов:
   1. Команды, не связанные непосредственно с игровым процессом. Имеют префикс "CMD_". Используется для аутентификации пользователя.
